@@ -1,15 +1,20 @@
+require('dotenv').config();
+
 const express = require('express');
-const productRouter = require('./routes/productRouter');
+const cors = require('cors');
+const apiRouter = require('./routes');
+const { notFound, errorHandler } = require('./middlewares/errorMiddleware');
 
 const app = express();
 
+app.use(cors());
 app.use(express.json());
 
 app.get('/', (req, res) => {
   res.json({
     name: 'Online Store API',
-    laboratory: 'Express laboratory 1-1 (in-memory CRUD)',
-    endpoints: ['GET /api/products', 'POST /api/products', 'GET /api/products/:id', 'PUT /api/products/:id', 'DELETE /api/products/:id']
+    laboratory: 'Express laboratory 2 (Sequelize models and CRUD)',
+    resources: ['products', 'users', 'categories', 'reviews', 'orders', 'order-items']
   });
 });
 
@@ -17,20 +22,9 @@ app.get('/health', (req, res) => {
   res.json({ status: 'ok' });
 });
 
-app.use('/api/products', productRouter);
+app.use('/api', apiRouter);
 
-app.use((req, res) => {
-  res.status(404).json({ message: 'Маршрут не найден' });
-});
-
-// eslint-disable-next-line no-unused-vars
-app.use((err, req, res, next) => {
-  if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
-    return res.status(400).json({ message: 'Некорректный JSON в теле запроса' });
-  }
-  console.error(err);
-  return res.status(500).json({ message: 'Внутренняя ошибка сервера' });
-});
+app.use(notFound);
+app.use(errorHandler);
 
 module.exports = app;
-

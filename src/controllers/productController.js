@@ -1,141 +1,140 @@
-const products = require('../data/products');
+const { Op } = require('sequelize');
+const { Product, Category } = require('../models');
+const { HttpError } = require('../utils/httpError');
+const {
+  requireString,
+  parseNumber,
+  parseInteger,
+  parseId,
+  requireId
+} = require('../utils/validation');
 
-function isNonEmptyString(value) {
-  return typeof value === 'string' && value.trim().length > 0;
-}
+const includeCategory = [{ model: Category, as: 'category' }];
 
-function parsePrice(value) {
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return value;
+async function ensureCategoryExists(categoryId) {
+  if (categoryId === null) {
+    return;
   }
-  if (typeof value === 'string' && value.trim() !== '') {
-    const parsed = Number(value);
-    if (Number.isFinite(parsed)) {
-      return parsed;
-    }
+  const category = await Category.findByPk(categoryId);
+  if (!category) {
+    throw new HttpError(400, 'Категория не найдена');
   }
-  return null;
 }
 
-function parseId(rawId) {
-  const id = Number(rawId);
-  return Number.isInteger(id) && id > 0 ? id : null;
-}
-
-function nextId() {
-  return products.reduce((max, product) => Math.max(max, product.id), 0) + 1;
+async function findProduct(id) {
+  return Product.findByPk(id, { include: includeCategory });
 }
 
 class ProductController {
-  getAll(req, res) {
-    let result = products;
+  async getAll(req, res, next) {
+    try {
+      const where = {};
+      if (req.query.categoryId !== undefined) {
+        where.categoryId = requireId(req.query.categoryId, 'categoryId');
+      }
+      if (typeof req.query.search === 'string' && req.query.search.trim()) {
+        const search = `%${req.query.search.trim()}%`;
+        where[Op.or] = [{ name: { [Op.like]: search } }, { description: { [Op.like]: search } }];
+      }
 
-    if (typeof req.query.manufacturer === 'string' && req.query.manufacturer.trim()) {
-      const manufacturer = req.query.manufacturer.trim().toLowerCase();
-      result = result.filter((p) => p.manufacturer.toLowerCase() === manufacturer);
-    }
-
-    if (typeof req.query.search === 'string' && req.query.search.trim()) {
-      const search = req.query.search.trim().toLowerCase();
-      result = result.filter(
-        (p) =>
-          p.name.toLowerCase().includes(search) ||
-          p.description.toLowerCase().includes(search) ||
-          p.manufacturer.toLowerCase().includes(search)
-      );
-    }
-
-    return res.json(result);
-  }
-
-  getById(req, res) {
-    const id = parseId(req.params.id);
-    const product = id === null ? undefined : products.find((p) => p.id === id);
-
-    if (!product) {
-      return res.status(404).json({ message: 'Товар не найден' });
-    }
-
-    return res.json(product);
-  }
-
-  create(req, res) {
-    const { name, description, manufacturer } = req.body || {};
-    const price = parsePrice(req.body?.price);
-
-    if (
-      !isNonEmptyString(name) ||
-      !isNonEmptyString(description) ||
-      !isNonEmptyString(manufacturer) ||
-      price === null ||
-      price < 0
-    ) {
-      return res.status(400).json({
-        message: 'Укажите name, description, manufacturer и неотрицательный price'
+      const products = await Product.findAll({
+        where,
+        include: includeCategory,
+        order: [['id', 'ASC']]
       });
+      return res.json(products);
+    } catch (error) {
+      return next(error);
     }
-
-    const product = {
-      id: nextId(),
-      name: name.trim(),
-      description: description.trim(),
-      manufacturer: manufacturer.trim(),
-      price
-    };
-
-    products.push(product);
-    return res.status(201).json(product);
   }
 
-  update(req, res) {
-    const id = parseId(req.params.id);
-    const product = id === null ? undefined : products.find((p) => p.id === id);
-
-    if (!product) {
-      return res.status(404).json({ message: 'Товар не найден' });
-    }
-
-    const body = req.body || {};
-    const hasField = (key) => Object.prototype.hasOwnProperty.call(body, key);
-    const updates = {};
-
-    for (const field of ['name', 'description', 'manufacturer']) {
-      if (hasField(field)) {
-        if (!isNonEmptyString(body[field])) {
-          return res.status(400).json({ message: `Поле ${field} должно быть непустой строкой` });
-        }
-        updates[field] = body[field].trim();
+  async getById(req, res, next) {
+    try {
+      const id = parseId(req.params.id);
+      const product = id === null ? null : await findProduct(id);
+      if (!product) {
+        throw new HttpError(404, 'Товар не найден');
       }
+      return res.json(product);
+    } catch (error) {
+      return next(error);
     }
-
-    if (hasField('price')) {
-      const price = parsePrice(body.price);
-      if (price === null || price < 0) {
-        return res.status(400).json({ message: 'Поле price должно быть неотрицательным числом' });
-      }
-      updates.price = price;
-    }
-
-    if (Object.keys(updates).length === 0) {
-      return res.status(400).json({ message: 'Нет полей для обновления' });
-    }
-
-    Object.assign(product, updates);
-    return res.json(product);
   }
 
-  delete(req, res) {
-    const id = parseId(req.params.id);
-    const index = id === null ? -1 : products.findIndex((p) => p.id === id);
+  async create(req, res, next) {
+    try {
+      const body = req.body || {};
+      const categoryId =
+        body.categoryId === undefined || body.categoryId === null
+          ? null
+          : requireId(body.categoryId, 'categoryId');
+      await ensureCategoryExists(categoryId);
 
-    if (index === -1) {
-      return res.status(404).json({ message: 'Товар не найден' });
+      const product = await Product.create({
+        name: requireString(body.name, 'name'),
+        description: requireString(body.description, 'description'),
+        price: parseNumber(body.price, 'price', { min: 0 }),
+        image: body.image === undefined ? undefined : requireString(body.image, 'image'),
+        categoryId,
+        stockQuantity:
+          body.stockQuantity === undefined
+            ? 0
+            : parseInteger(body.stockQuantity, 'stockQuantity', { min: 0 })
+      });
+
+      return res.status(201).json(await findProduct(product.id));
+    } catch (error) {
+      return next(error);
     }
+  }
 
-    products.splice(index, 1);
-    return res.status(204).end();
+  async update(req, res, next) {
+    try {
+      const id = parseId(req.params.id);
+      const product = id === null ? null : await Product.findByPk(id);
+      if (!product) {
+        throw new HttpError(404, 'Товар не найден');
+      }
+
+      const body = req.body || {};
+      const updates = {};
+
+      if (body.name !== undefined) updates.name = requireString(body.name, 'name');
+      if (body.description !== undefined) updates.description = requireString(body.description, 'description');
+      if (body.image !== undefined) updates.image = requireString(body.image, 'image');
+      if (body.price !== undefined) updates.price = parseNumber(body.price, 'price', { min: 0 });
+      if (body.stockQuantity !== undefined) {
+        updates.stockQuantity = parseInteger(body.stockQuantity, 'stockQuantity', { min: 0 });
+      }
+      if (body.categoryId !== undefined) {
+        updates.categoryId = body.categoryId === null ? null : requireId(body.categoryId, 'categoryId');
+        await ensureCategoryExists(updates.categoryId);
+      }
+
+      if (Object.keys(updates).length === 0) {
+        throw new HttpError(400, 'Нет полей для обновления');
+      }
+
+      await product.update(updates);
+      return res.json(await findProduct(product.id));
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async delete(req, res, next) {
+    try {
+      const id = parseId(req.params.id);
+      const product = id === null ? null : await Product.findByPk(id);
+      if (!product) {
+        throw new HttpError(404, 'Товар не найден');
+      }
+      await product.destroy();
+      return res.status(204).end();
+    } catch (error) {
+      return next(error);
+    }
   }
 }
 
 module.exports = new ProductController();
-
