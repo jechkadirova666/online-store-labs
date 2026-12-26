@@ -170,3 +170,22 @@ curl -X POST http://localhost:3000/api/orders \
 Заказ создаётся с `status: "NEW"`; пользователь видит только свои заказы, позиции и может
 создавать заказы со списком `items`. Менять статус/удалять заказы и напрямую управлять
 позициями заказов (`/api/order-items`) может только ADMIN.
+
+## Docker лабораторные работы №1–2 (тег `docker-labs`)
+
+Материалы находятся в каталоге [`docker-labs`](docker-labs/README.md):
+
+- [`docker-labs/lab1`](docker-labs/lab1/README.md) — базовые команды Docker (образы, контейнеры,
+  порты, очистка) и безопасный скрипт `run-lab1.sh`;
+- [`docker-labs/lab2`](docker-labs/lab2/README.md) — Flask-приложение, `Dockerfile`,
+  `Dockerfile.optimized`, `.dockerignore` и multi-stage сборка Go-приложения.
+
+Пример сборки Flask-образа:
+
+```bash
+cd docker-labs/lab2
+docker build -t myflask:v1 .
+docker build -f Dockerfile.optimized -t myflask:optimized .
+docker run -d --name flask-app -p 5000:5000 myflask:v1
+curl http://localhost:5000/health
+```
