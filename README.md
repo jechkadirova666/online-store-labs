@@ -1,147 +1,227 @@
 # Online Store — лабораторные работы (Express → Docker → TypeScript)
 
-Учебный backend интернет-магазина. В репозитории последовательно представлены:
+Учебный backend интернет-магазина на Node.js + Express, выполненный по документам из папки
+«web tkach». Проект развивается последовательно: Express-лабы №1-1, №2 и №3 → Docker-лабы №1–2 →
+миграция на TypeScript и чистую архитектуру.
 
-1. **Express. Лабораторная работа №1-1** — сервер на Node.js + Express, CRUD товаров в памяти.
-2. **Express. Лабораторная работа №2** — Sequelize: база данных, модели и CRUD всех сущностей.
-3. **Express. Лабораторная работа №3** — загрузка изображений, статика, JWT-авторизация и активация e-mail.
-4. **Docker. Лабораторные работы №1–2** — базовые команды Docker, Dockerfile, оптимизация и multi-stage.
-5. **TypeScript-миграция** — чистая архитектура (controller → service → repository), DTO и типизированные модели.
+> **Вариант.** В исходных документах варианты заданий не указаны (проверены текст и вложенные
+> изображения docx). Поэтому выполнены общие задания; если требуется обозначить вариант — это вариант 7.
 
-Вариант: в исходных документах варианты не указаны, поэтому выполнены общие задания (вариант 7).
+## Что где лежит
 
-## Этапы в истории Git
+| Лабораторная | Где смотреть | Тег в Git |
+|---|---|---|
+| Express №1-1 — CRUD товаров в памяти | коммит `Express lab 1-1` | `lab-express-1-1` |
+| Express №2 — Sequelize, БД, модели, Router, классы-контроллеры | коммит `Express lab 2` | `lab-express-2` |
+| Express №3 — загрузка фото, статика, JWT, активация e-mail | коммит `Express lab 3` | `lab-express-3` |
+| Docker №1 — базовые команды | [`docker-labs/lab1`](docker-labs/lab1/README.md), `run-lab1.sh` | `docker-labs` |
+| Docker №2 — Dockerfile, оптимизация, `.dockerignore`, Go multi-stage | [`docker-labs/lab2`](docker-labs/lab2/README.md) | `docker-labs` |
+| TypeScript-миграция + чистая архитектура (финальная версия) | ветка `main` | `typescript-migration` |
 
-| Тег | Содержимое |
-|---|---|
-| `lab-express-1-1` | Express lab 1-1: CRUD в памяти |
-| `lab-express-2` | Express lab 2: Sequelize, БД, модели, классы-контроллеры |
-| `lab-express-3` | Express lab 3: файлы, JWT, активация e-mail |
-| `docker-labs` | Docker labs 1–2 |
-| `typescript-migration` | Финальная версия: TypeScript + чистая архитектура |
+`main` содержит финальную TypeScript-версию (Express-лаба 3 в новом качестве) и каталог
+`docker-labs`. Исходные JavaScript-версии Express-лаб сохранены в истории и доступны, например:
 
-## Express лабораторная 1-1 (тег `lab-express-1-1`)
+```bash
+git tag
+git switch --detach lab-express-3   # JS-версия с JWT и загрузкой файлов
+git switch main                     # финальная TypeScript-версия
+```
 
-CRUD товаров в массиве: `GET /api/products` (фильтры `?search=...`, `?manufacturer=...`),
-`GET /api/products/:id`, `POST /api/products`, `PUT|PATCH /api/products/:id`, `DELETE /api/products/:id`.
-Поля товара этого этапа: `id`, `name`, `description`, `manufacturer`, `price`.
+## Быстрый старт
 
-## Express лабораторная 2 (тег `lab-express-2`)
-
-### Запуск
+Требуется Node.js LTS (проверено на Node 22.24) и npm. Для SQLite отдельный сервер БД не нужен.
 
 ```bash
 npm install
-npm start        # http://localhost:3000
+cp .env.example .env      # Windows PowerShell: Copy-Item .env.example .env
+npm run seed              # администратор, категории и товары (можно запускать повторно)
+npm run dev               # http://localhost:3000 (ts-node-dev)
+
+# production-запуск
+npm run build
+npm start
 ```
 
-По умолчанию используется SQLite (`data/online-store.sqlite`) — отдельный сервер БД не нужен.
-Таблицы создаются автоматически через `sequelize.sync()` из моделей Sequelize, вручную SQL не выполняется.
+Администратор по умолчанию: **admin@online-store.local / Admin12345** (меняется в `.env`).
+Для PostgreSQL укажите `DB_DIALECT=postgres` и параметры `DB_*`, базу `online_store` создайте заранее.
+Таблицы создаёт `sequelize.sync()` из моделей — SQL вручную не выполняется.
 
-Для PostgreSQL скопируйте `.env.example` в `.env`, укажите `DB_DIALECT=postgres` и параметры `DB_NAME`,
-`DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`; базу данных `online_store` нужно создать заранее.
+Проверка: `GET /health` → `{ "status": "ok" }`.
 
-### Модели (схема из документа)
+### Тесты
 
-- `users`: id, email, password, first_name, last_name, avatar, activationLink, activated, resetToken
+```bash
+npm test
+```
+
+9 интеграционных тестов (Node test runner + Supertest) проверяют здоровье сервиса, каталог,
+JWT и роли, регистрацию/активацию через письмо, сброс пароля, загрузку и раздачу файлов,
+отзывы, заказы с транзакционным списанием остатков и владение заказами. Тесты используют
+SQLite `:memory:` и временный каталог `tests/.tmp`, не затрагивают `data/` и `uploads/`.
+
+## Стек финальной версии
+
+Node.js, Express 4, Sequelize 6, SQLite (по умолчанию) / PostgreSQL, TypeScript 5.9,
+`jsonwebtoken`, `bcryptjs`, `express-fileupload`, `nodemailer`, `cors`, `dotenv`.
+
+## Структура проекта (чистая архитектура)
+
+```text
+src/
+├── app.ts                    # Express-приложение (middleware, статика, маршруты)
+├── index.ts                  # точка входа: подключение БД, sync, запуск сервера
+├── config/
+│   └── db.ts                 # Sequelize: SQLite или PostgreSQL
+├── models/                   # классы моделей Sequelize (User, Category, Product, Review, Order, OrderItem)
+├── dto/                      # UserDto, CategoryDto, ProductDto, ReviewDto, OrderDto, OrderItemDto
+├── repositories/             # только работа с БД (запросы Sequelize, транзакция заказа)
+├── services/                 # бизнес-логика: user, category, product, review, order, orderItem,
+│                             #   file, mail, token
+├── controllers/              # только req/res, вызовы сервисов
+├── routes/                   # Router: URL → middleware → controller
+├── middlewares/
+│   ├── checkRoleMiddleware.ts # проверка JWT и ролей (checkRole, authMiddleware)
+│   └── errorMiddleware.ts     # 404 и единый обработчик ошибок
+├── types/
+│   ├── env.d.ts              # типизация process.env
+│   └── express.d.ts          # расширение Request полем user
+├── utils/                    # HttpError, валидация, helpers запроса, константы
+└── scripts/seed.ts           # начальные данные
+tests/api.test.cjs
+uploads/                      # default-аватар, default-картинка товара и загруженные файлы
+docker-labs/                  # материалы Docker-лабораторных №1–2
+```
+
+Направление зависимостей:
+`routes → controllers → services → repositories → models (Sequelize)`. Контроллер не знает про БД
+и JWT, сервис не работает с `req`/`res`, репозиторий отвечает только за доступ к данным.
+Модели — классы, наследующие `Model` (как требует гайд), поэтому поля типизированы
+(`user.activated`, `product.stockQuantity` и т.п. не дают ошибку «Property does not exist»).
+DTO формируются в сервисах и не содержат `password`, `activationLink`, `resetToken`.
+
+### Что именно сделано по гайду TypeScript
+
+- `tsconfig.json` из гайда: `target ES2020`, `module commonjs`, `rootDir src`, `outDir dist`,
+  `strict`, `esModuleInterop`, `experimentalDecorators`, `emitDecoratorMetadata`;
+- скрипты `dev` (`ts-node-dev --respawn --transpile-only src/index.ts`), `build` (`tsc`),
+  `start` (`node dist/index.js`), плюс `seed`, `test`, `typecheck`;
+- `src/types/env.d.ts` и `src/types/express.d.ts` (расширение `Request.user`);
+- модели переведены с `seq.define()` на классы `extends Model` с интерфейсами атрибутов;
+- DTO вынесены в `src/dto`, HTTP-обработчики — в классы-контроллеры;
+- бизнес-логика разделена на сервисы и репозитории для **всех** сущностей, а не только User;
+- проверка ролей и ошибок — отдельные middleware.
+
+Осознанные отличия от примера в гайде: используется `bcryptjs` вместо `bcrypt` (чистый JS,
+без нативной сборки; API совместим), активационная ссылка генерируется встроенным
+`crypto.randomUUID()` вместо пакета `uuid`, а сущности — товары, категории, отзывы, заказы и
+позиции заказов из схемы БД Express-лабы (блог-пример `Post/Comment` из гайда заменён на них).
+Для восстановления пароля отдельный JWT-токен дополнительно сверяется с `users.resetToken`
+и очищается после смены пароля.
+
+## Схема базы данных
+
+- `users`: id, email (unique), password, first_name, last_name, avatar, role, activationLink, activated, resetToken
 - `categories`: id, name, description
 - `products`: id, name, image, description, price, category_id → categories.id, stock_quantity
 - `reviews`: id, product_id → products.id, user_id → users.id, text
 - `orders`: id, user_id → users.id, date, amount, status
 - `order_items`: id, order_id → orders.id, product_id → products.id, price_at_a_time, quantity
 
-### API
+Связи настроены так: `Category 1—N Product`, `Product 1—N Review`, `User 1—N Review`,
+`User 1—N Order`, `Order 1—N OrderItem`, `Product 1—N OrderItem`. При удалении заказа его позиции
+удаляются каскадно; у категории/товара внешние ключи обнуляются (`SET NULL`), чтобы не терять историю.
 
-Для каждой сущности реализован полный CRUD. Контроллеры — JS-классы с методами
-`getAll`, `getById`, `create`, `update`, `delete`, обращающиеся к БД через модели Sequelize.
+## API
 
-| Сущность | Базовый маршрут | Фильтры списка |
-|---|---|---|
-| Товары | `/api/products` | `categoryId`, `search` |
-| Пользователи | `/api/users` | — |
-| Категории | `/api/categories` | — |
-| Отзывы | `/api/reviews` | `productId`, `userId` |
-| Заказы | `/api/orders` | `userId`, `status` |
-| Позиции заказов | `/api/order-items` | `orderId`, `productId` |
+Базовый путь — `/api`. Тело JSON (файлы — `multipart/form-data`). Ошибки: `{ "message": "..." }`.
+JWT передаётся заголовком `Authorization: Bearer <token>`; в payload `{ id, email, role }`.
+Цены, суммы и `priceAtATime` возвращаются числами, даты — в ISO-формате.
 
-Шаблон маршрутов: `GET /` (список), `GET /:id`, `POST /`, `PUT|PATCH /:id` (частичное обновление), `DELETE /:id` (204).
-Ошибки возвращаются в виде `{ "message": "..." }`. Поля `password`, `activationLink`, `resetToken`
-не отдаются в ответах.
-
-Пример:
-
-```bash
-curl -X POST http://localhost:3000/api/categories \
-  -H "Content-Type: application/json" \
-  -d '{"name":"Электроника","description":"Гаджеты и техника"}'
-
-curl -X POST http://localhost:3000/api/products \
-  -H "Content-Type: application/json" \
-  -d '{"name":"Ноутбук Lenovo","description":"15.6 дюймов","price":54990,"categoryId":1,"stockQuantity":5}'
-```
-
-Проверка: `GET /health` → `{ "status": "ok" }`.
-
-## Express лабораторная 3 (тег `lab-express-3`)
-
-Лабораторная расширяет проект из лабы 2: добавлены загрузка изображений, раздача статики,
-JWT-авторизация, регистрация с активацией по e-mail и восстановление пароля.
-
-### Запуск
-
-```bash
-cp .env.example .env      # при необходимости отредактируйте секреты и SMTP
-npm install
-npm run seed              # администратор + категории + товары (идемпотентно)
-npm start                 # http://localhost:3000
-```
-
-Администратор по умолчанию: `admin@online-store.local` / `Admin12345`
-(меняется через `ADMIN_EMAIL` и `ADMIN_PASSWORD`). Пароли хранятся в виде bcrypt-хэшей.
-
-### Почта
-
-Если задан `SMTP_HOST`, письма отправляются через SMTP (параметры `SMTP_PORT`, `SMTP_SECURE`,
-`SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`). Без SMTP сервер работает в демо-режиме: письма
-пишутся в `logs/mail.log` (или в каталог из `MAIL_LOG_DIR`) и дублируются в консоль — оттуда
-можно взять ссылку активации/сброса пароля.
-
-### Авторизация и пользователи
+### Аутентификация и пользователи
 
 | Метод | Маршрут | Доступ | Описание |
 |---|---|---|---|
-| POST | `/api/users/registration` | все | Регистрация (JSON или multipart, файл `avatar`); отправляет письмо с ссылкой активации |
-| POST | `/api/users/login` | все | Вход; возвращает `{ token, user }`. Неактивный аккаунт получает 403 |
-| GET | `/api/users/activate/:link` | все | Активация аккаунта по ссылке из письма |
-| POST | `/api/users/forgot-password` | все | Отправляет письмо со ссылкой восстановления (токен действует 1 час) |
-| POST | `/api/users/reset-password/:token` | все | Новый пароль: `{ "password": "..." }` |
-| GET | `/api/users/check` | USER, ADMIN | Проверка токена (`Authorization: Bearer <token>`) |
-| POST | `/api/users/avatar` | USER, ADMIN | Загрузить свой аватар (multipart, поле `avatar`) |
+| POST | `/api/users/registration` | все | Регистрация (JSON или multipart с файлом `avatar`); роль всегда `USER`, письмо с активацией |
+| POST | `/api/users/login` | все | Вход `{ email, password }` → `{ token, user }`; неактивированный аккаунт → 403 |
+| GET | `/api/users/activate/:link` | все | Активация по ссылке из письма |
+| POST | `/api/users/forgot-password` | все | Письмо со ссылкой сброса (токен 1 час) |
+| POST | `/api/users/reset-password/:token` | все | Новый пароль `{ password }` |
+| GET | `/api/users/check` | USER, ADMIN | Проверка токена |
+| POST | `/api/users/avatar` | USER, ADMIN | Загрузка своего аватара (multipart, поле `avatar`) |
 | GET | `/api/users` | ADMIN | Список пользователей |
 | GET | `/api/users/:id` | владелец, ADMIN | Профиль |
-| POST | `/api/users` | ADMIN | Создать пользователя |
-| PUT / PATCH | `/api/users/:id` | владелец, ADMIN | Изменить профиль; роль/активацию меняет только ADMIN |
+| POST | `/api/users` | ADMIN | Создать пользователя (пароль хэшируется) |
+| PUT / PATCH | `/api/users/:id` | владелец, ADMIN | Частичное обновление; роль/активацию меняет только ADMIN |
 | DELETE | `/api/users/:id` | ADMIN | Удалить пользователя |
 
-JWT: `Authorization: Bearer <token>`, payload `{ id, email, role }`, срок `JWT_EXPIRES_IN` (10h).
-Для восстановления пароля используется отдельный секрет `RESET_PASSWORD_KEY` и срок `RESET_TOKEN_EXPIRES_IN` (1h).
+### Товары, категории, отзывы, заказы, позиции
+
+| Ресурс | Маршруты | Доступ и особенности |
+|---|---|---|
+| Товары | `GET /api/products` (?`categoryId`, ?`search`), `GET /api/products/:id` | публично |
+| | `POST /api/products`, `PUT/PATCH /api/products/:id`, `DELETE /api/products/:id` | ADMIN; картинка — multipart-поле `image` |
+| Категории | `GET /api/categories`, `GET /api/categories/:id` | публично |
+| | `POST /api/categories`, `PUT/PATCH /api/categories/:id`, `DELETE /api/categories/:id` | ADMIN |
+| Отзывы | `GET /api/reviews` (?`productId`, ?`userId`), `GET /api/reviews/:id` | публично |
+| | `POST /api/reviews`, `PUT/PATCH /api/reviews/:id`, `DELETE /api/reviews/:id` | USER/ADMIN; автор берётся из JWT, редактировать/удалять можно только свои (ADMIN — любые) |
+| Заказы | `GET /api/orders` (?`userId`, ?`status`), `GET /api/orders/:id` | нужен JWT; USER видит только свои заказы, ADMIN — все |
+| | `POST /api/orders` | любой авторизованный; можно передать `items: [{ productId, quantity }]` |
+| | `PUT/PATCH /api/orders/:id`, `DELETE /api/orders/:id` | ADMIN |
+| Позиции заказов | `GET /api/order-items` (?`orderId`, ?`productId`), `GET /api/order-items/:id` | нужен JWT; USER видит позиции только своих заказов |
+| | `POST /api/order-items`, `PUT/PATCH /api/order-items/:id`, `DELETE /api/order-items/:id` | ADMIN |
+
+Все сущности поддерживают полный CRUD (лаба №2); в финальной версии запись защищена ролями.
+
+### Заказ
+
+При создании заказа с `items` сервер в одной транзакции фиксирует цену `priceAtATime` из текущего
+товара, считает `amount = Σ price × quantity`, проверяет и уменьшает `stock_quantity`. При ошибке
+(нет товара, недостаточно на складе) транзакция откатывается целиком. `status` нового заказа —
+`NEW`; для обычного пользователя поля `userId`, `amount`, `status` из тела игнорируются. ADMIN может
+задать их сам, а также создать заказ без позиций. Пример:
+
+```bash
+curl -X POST http://localhost:3000/api/orders \
+  -H "Authorization: Bearer $USER_TOKEN" -H "Content-Type: application/json" \
+  -d '{"items":[{"productId":1,"quantity":2}]}'
+```
 
 ### Файлы
 
-- изображения сохраняются в `uploads/` (или `UPLOAD_DIR`), в БД пишутся URL вида `/uploads/product-…png`;
+- сохраняются в `uploads/` (или `UPLOAD_DIR`), в БД пишется URL `/uploads/product-….png` или `/uploads/avatar-….png`;
 - статика раздаётся по `/uploads/...`;
-- аватар: поле формы `avatar`; картинка товара: поле `image`;
-- допустимые типы: JPEG, PNG, WEBP, GIF; размер ограничен `MAX_UPLOAD_SIZE` (по умолчанию 5 МБ);
-- старые загруженные файлы удаляются при замене и удалении сущности (default-картинки не удаляются).
+- поля формы: `avatar` (аватар), `image` (товар);
+- допустимые MIME-типы: JPEG, PNG, WEBP, GIF; размер ограничен `MAX_UPLOAD_SIZE` (по умолчанию 5 МБ);
+- при замене/удалении старого файла он удаляется; файлы `default-*` не удаляются.
 
-### Права доступа
+### Почта
 
-- **гость**: чтение товаров, категорий, отзывов; регистрация/активация/вход/восстановление пароля;
-- **USER**: всё, что может гость, плюс свой профиль и аватар, отзывы (создание/редактирование/удаление только своих),
-  свои заказы и их позиции;
-- **ADMIN**: полный CRUD товаров, категорий, заказов, позиций заказов, пользователей; может редактировать/удалять любые отзывы.
+Если задан `SMTP_HOST`, письма отправляются через SMTP (`SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`,
+`SMTP_PASSWORD`, `MAIL_FROM`). Без SMTP включается демо-режим: письмо пишется в `logs/mail.log`
+(или в `MAIL_LOG_DIR`) и печатается в консоль — оттуда берётся ссылка активации/восстановления.
+Ссылки строятся от `API_URL` (если не задан — от адреса запроса); для сброса пароля можно задать
+`CLIENT_URL` (тогда ссылка ведёт на `${CLIENT_URL}/reset-password/<token>`).
 
-Примеры:
+## Переменные окружения
+
+Полный список с комментариями — в [`.env.example`](.env.example). Основные:
+
+| Переменная | Назначение |
+|---|---|
+| `PORT` | Порт сервера (по умолчанию 3000) |
+| `DB_DIALECT`, `DB_STORAGE` | `sqlite` и путь к файлу (по умолчанию `./data/online-store.sqlite`; `:memory:` для тестов) |
+| `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` | Подключение PostgreSQL при `DB_DIALECT=postgres` |
+| `PRIVATEKEY`, `JWT_EXPIRES_IN` | Секрет и срок access-токена (по умолчанию 10h) |
+| `RESET_PASSWORD_KEY`, `RESET_TOKEN_EXPIRES_IN` | Секрет и срок токена сброса пароля (по умолчанию 1h) |
+| `BCRYPT_ROUNDS` | Число раундов хэширования bcrypt |
+| `API_URL`, `CLIENT_URL` | Базовый URL для ссылок в письмах |
+| `SMTP_*`, `MAIL_FROM`, `MAIL_LOG_DIR` | Отправка писем и демо-журнал |
+| `UPLOAD_DIR`, `MAX_UPLOAD_SIZE` | Каталог загрузок и лимит размера файла |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Учётная запись для `npm run seed` |
+
+В продакшене обязательно замените `PRIVATEKEY`, `RESET_PASSWORD_KEY` и пароль администратора.
+
+## Примеры запросов
 
 ```bash
 # регистрация
@@ -155,32 +235,32 @@ curl -X POST http://localhost:3000/api/users/login \
   -H "Content-Type: application/json" \
   -d '{"email":"user@example.com","password":"User12345"}'
 
-# создание товара с картинкой (нужен токен ADMIN)
+# вход администратора (токен нужен для записи)
+curl -X POST http://localhost:3000/api/users/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"admin@online-store.local","password":"Admin12345"}'
+
+# создание товара с картинкой
 curl -X POST http://localhost:3000/api/products \
-  -H "Authorization: Bearer $TOKEN" \
+  -H "Authorization: Bearer $ADMIN_TOKEN" \
   -F "name=Ноутбук Lenovo" -F "description=15.6 дюймов" -F "price=54990" \
   -F "stockQuantity=10" -F "categoryId=1" -F "image=@photo.png"
 
-# заказ с позициями: цена, сумма и остатки считаются на сервере в транзакции
-curl -X POST http://localhost:3000/api/orders \
-  -H "Authorization: Bearer $USER_TOKEN" -H "Content-Type: application/json" \
-  -d '{"items":[{"productId":1,"quantity":2}]}'
+# загрузка аватара
+curl -X POST http://localhost:3000/api/users/avatar \
+  -H "Authorization: Bearer $USER_TOKEN" -F "avatar=@avatar.png"
 ```
 
-Заказ создаётся с `status: "NEW"`; пользователь видит только свои заказы, позиции и может
-создавать заказы со списком `items`. Менять статус/удалять заказы и напрямую управлять
-позициями заказов (`/api/order-items`) может только ADMIN.
+## Docker-лабораторные №1–2
 
-## Docker лабораторные работы №1–2 (тег `docker-labs`)
+Материалы вынесены в [`docker-labs`](docker-labs/README.md) и не требуются для запуска основного приложения:
 
-Материалы находятся в каталоге [`docker-labs`](docker-labs/README.md):
-
-- [`docker-labs/lab1`](docker-labs/lab1/README.md) — базовые команды Docker (образы, контейнеры,
-  порты, очистка) и безопасный скрипт `run-lab1.sh`;
-- [`docker-labs/lab2`](docker-labs/lab2/README.md) — Flask-приложение, `Dockerfile`,
-  `Dockerfile.optimized`, `.dockerignore` и multi-stage сборка Go-приложения.
-
-Пример сборки Flask-образа:
+- [`lab1`](docker-labs/lab1/README.md) — установка/проверка Docker, образы, контейнеры, порты,
+  очистка; скрипт [`run-lab1.sh`](docker-labs/lab1/run-lab1.sh) повторяет задания и безопасно
+  очищает только свои контейнеры/образы;
+- [`lab2`](docker-labs/lab2/README.md) — Flask-приложение (`app/app.py`, `app/requirements.txt`),
+  простой `Dockerfile`, оптимизированный `Dockerfile.optimized`, `.dockerignore` и multi-stage
+  `Dockerfile` для Go-приложения (`go-app/`).
 
 ```bash
 cd docker-labs/lab2
@@ -189,3 +269,12 @@ docker build -f Dockerfile.optimized -t myflask:optimized .
 docker run -d --name flask-app -p 5000:5000 myflask:v1
 curl http://localhost:5000/health
 ```
+
+## Примечания
+
+- Docker-движок в среде выполнения отсутствовал, поэтому образы не собирались и контейнеры не
+  запускались. Python-код проходит `py_compile`, Go-приложение успешно кросс-компилируется
+  (`GOOS=linux CGO_ENABLED=0 go build`) — Dockerfile-ы соответствуют методичке.
+- Если `npm install` падает на сборке `sqlite3` из-за слишком новой версии Node, используйте LTS
+  Node 20/22 (рекомендуется) или установите build tools.
+- Отчёт не создавался: вся документация — этот README и README Docker-лабораторных.

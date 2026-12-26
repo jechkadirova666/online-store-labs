@@ -1,6 +1,7 @@
 node_modules/
 dist/
 coverage/
+tests/.tmp/
 
 # Environment and local data
 .env
@@ -30,4 +31,3 @@ __pycache__/
 *.pyc
 venv/
 .venv/
-
