@@ -1,16 +1,9 @@
 # Online Store — лабораторные работы (Express → Docker → TypeScript)
 
-Учебный backend интернет-магазина на Node.js + Express, выполненный по документам из папки
-«web tkach». Проект развивается последовательно: Express-лабы №1-1, №2 и №3 → Docker-лабы №1–2 →
-миграция на TypeScript и чистую архитектуру.
-
 [![Docker labs 1-2](https://github.com/jechkadirova666/online-store-labs/actions/workflows/docker-labs.yml/badge.svg)](https://github.com/jechkadirova666/online-store-labs/actions/workflows/docker-labs.yml)
 
 **Отчёт:** [PDF](docs/report/Отчет_Online_Store.pdf) · [DOCX](docs/report/Отчет_Online_Store.docx) —
-16 страниц, включая приложение с реальными Docker-логами.
 
-> **Вариант.** В исходных документах варианты заданий не указаны (проверены текст и вложенные
-> изображения docx). Поэтому выполнены общие задания; если требуется обозначить вариант — это вариант 7.
 
 ## Что где лежит
 
@@ -23,7 +16,7 @@
 | Docker №2 — Dockerfile, оптимизация, `.dockerignore`, Go multi-stage | [`docker-labs/lab2`](docker-labs/lab2/README.md) | `docker-labs` |
 | TypeScript-миграция + чистая архитектура (финальная версия) | ветка `main` | `typescript-migration` |
 
-`main` содержит финальную TypeScript-версию (Express-лаба 3 в новом качестве) и каталог
+`main` содержит финальную TypeScript-версию  
 `docker-labs`. Исходные JavaScript-версии Express-лаб сохранены в истории и доступны, например:
 
 ```bash
@@ -290,10 +283,4 @@ workflow запускает безопасный скрипт lab1, собира
 | `myflask:optimized` | 211 MB | `/` и `/health` → 200, `uid=1000(appuser)` |
 | `mygo:multistage` | 35.2 MB | `/health` → 200, `/` → JSON, `uid=1000(appuser)` |
 
-## Примечания
 
-- Для локального запуска Docker на Windows включите WSL2 (или Hyper-V) и установите Docker Desktop —
-  после чего доступны и ручные команды из README, и тот же workflow локально (`act`).
-- Если `npm install` падает на сборке `sqlite3` из-за слишком новой версии Node, используйте LTS
-  Node 20/22 (рекомендуется) или установите build tools.
-- Отчёт о выполнении лежит в [`docs/report`](docs/report) в форматах PDF и DOCX.
