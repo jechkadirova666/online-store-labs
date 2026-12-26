@@ -110,6 +110,16 @@ jobs:
             echo '- Go `/health`: `'"$(tr -d '\n' < /tmp/go-health.json)"'`'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Diagnostics (containers)
+        if: always()
+        run: |
+          echo '=== docker ps -a ==='
+          docker ps -a || true
+          for container in flask-v1 flask-optimized go-app; do
+            echo "=== logs: $container ==="
+            docker logs "$container" 2>&1 | tail -n 80 || true
+          done
+
       - name: Cleanup containers
         if: always()
         run: docker rm -f my-nginx nginx2 flask-v1 flask-optimized go-app 2>/dev/null || true
