@@ -39,10 +39,19 @@ jobs:
         working-directory: docker-labs/lab2
         run: |
           set -euo pipefail
+          wait_get() {
+            local url="$1" out="$2"
+            for attempt in $(seq 1 45); do
+              if curl -fsS --max-time 5 "$url" -o "$out"; then return 0; fi
+              sleep 1
+            done
+            echo "No response from $url" >&2
+            return 1
+          }
           docker build -t myflask:v1 .
           docker run -d --name flask-v1 -p 5000:5000 myflask:v1
-          curl -fsS --retry 30 --retry-delay 1 --retry-connrefused http://localhost:5000/ > /tmp/flask-root.json
-          curl -fsS --retry 10 --retry-delay 1 http://localhost:5000/health > /tmp/flask-health.json
+          wait_get http://localhost:5000/ /tmp/flask-root.json
+          curl -fsS --max-time 10 http://localhost:5000/health -o /tmp/flask-health.json
           echo '--- GET / ---'
           cat /tmp/flask-root.json
           echo
@@ -57,10 +66,19 @@ jobs:
         working-directory: docker-labs/lab2
         run: |
           set -euo pipefail
+          wait_get() {
+            local url="$1" out="$2"
+            for attempt in $(seq 1 45); do
+              if curl -fsS --max-time 5 "$url" -o "$out"; then return 0; fi
+              sleep 1
+            done
+            echo "No response from $url" >&2
+            return 1
+          }
           docker build -f Dockerfile.optimized -t myflask:optimized .
           docker run -d --name flask-optimized -p 5001:5000 myflask:optimized
-          curl -fsS --retry 30 --retry-delay 1 --retry-connrefused http://localhost:5001/ > /tmp/flask-opt-root.json
-          curl -fsS --retry 10 --retry-delay 1 http://localhost:5001/health > /tmp/flask-opt-health.json
+          wait_get http://localhost:5001/ /tmp/flask-opt-root.json
+          curl -fsS --max-time 10 http://localhost:5001/health -o /tmp/flask-opt-health.json
           cat /tmp/flask-opt-root.json
           echo
           cat /tmp/flask-opt-health.json
@@ -75,10 +93,19 @@ jobs:
         working-directory: docker-labs/lab2/go-app
         run: |
           set -euo pipefail
+          wait_get() {
+            local url="$1" out="$2"
+            for attempt in $(seq 1 45); do
+              if curl -fsS --max-time 5 "$url" -o "$out"; then return 0; fi
+              sleep 1
+            done
+            echo "No response from $url" >&2
+            return 1
+          }
           docker build -t mygo:multistage .
           docker run -d --name go-app -p 8080:8080 mygo:multistage
-          curl -fsS --retry 30 --retry-delay 1 --retry-connrefused http://localhost:8080/health > /tmp/go-health.json
-          curl -fsS --retry 10 --retry-delay 1 http://localhost:8080/ > /tmp/go-root.json
+          wait_get http://localhost:8080/health /tmp/go-health.json
+          curl -fsS --max-time 10 http://localhost:8080/ -o /tmp/go-root.json
           cat /tmp/go-health.json
           echo
           cat /tmp/go-root.json
