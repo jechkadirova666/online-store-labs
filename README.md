@@ -4,6 +4,8 @@
 «web tkach». Проект развивается последовательно: Express-лабы №1-1, №2 и №3 → Docker-лабы №1–2 →
 миграция на TypeScript и чистую архитектуру.
 
+[![Docker labs 1-2](https://github.com/jechkadirova666/online-store-labs/actions/workflows/docker-labs.yml/badge.svg)](https://github.com/jechkadirova666/online-store-labs/actions/workflows/docker-labs.yml)
+
 > **Вариант.** В исходных документах варианты заданий не указаны (проверены текст и вложенные
 > изображения docx). Поэтому выполнены общие задания; если требуется обозначить вариант — это вариант 7.
 
@@ -270,11 +272,17 @@ docker run -d --name flask-app -p 5000:5000 myflask:v1
 curl http://localhost:5000/health
 ```
 
+Docker-лабораторные также автоматически выполняются в GitHub Actions:
+[`.github/workflows/docker-labs.yml`](.github/workflows/docker-labs.yml). На `ubuntu-latest`
+workflow запускает безопасный скрипт lab1, собирает `myflask:v1`, `myflask:optimized` и
+`mygo:multistage`, поднимает каждый контейнер, проверяет `/` и `/health`, печатает размеры
+образов и удаляет контейнеры.
+
 ## Примечания
 
-- Docker-движок в среде выполнения отсутствовал, поэтому образы не собирались и контейнеры не
-  запускались. Python-код проходит `py_compile`, Go-приложение успешно кросс-компилируется
-  (`GOOS=linux CGO_ENABLED=0 go build`) — Dockerfile-ы соответствуют методичке.
+- Для локального запуска Docker на Windows включите WSL2 (или Hyper-V) и установите Docker Desktop —
+  после чего доступны и ручные команды из README, и тот же workflow локально (`act`).
 - Если `npm install` падает на сборке `sqlite3` из-за слишком новой версии Node, используйте LTS
   Node 20/22 (рекомендуется) или установите build tools.
-- Отчёт не создавался: вся документация — этот README и README Docker-лабораторных.
+- Подробный отчёт о выполнении подготовлен отдельно в DOCX/PDF; в репозитории — исходный код,
+  README, тесты и CI.

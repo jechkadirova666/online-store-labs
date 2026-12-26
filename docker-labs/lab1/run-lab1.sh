@@ -23,7 +23,8 @@ docker pull redis:alpine
 docker images
 docker images --format "table {{.Repository}}\t{{.Tag}}\t{{.Size}}"
 echo "--- docker history ubuntu:22.04 ---"
-docker history ubuntu:22.04 | head -n 20
+docker history ubuntu:22.04 > /tmp/lab1-history.txt
+head -n 20 /tmp/lab1-history.txt
 echo "--- удаляем redis:alpine ---"
 docker rmi redis:alpine
 
@@ -53,12 +54,14 @@ sleep 2
 echo
 echo "== 1.4. Проброс портов =="
 echo "--- curl http://localhost:8080 ---"
-curl -fsS http://localhost:8080 | head -n 5
+curl -fsS --retry 20 --retry-delay 1 --retry-connrefused http://localhost:8080 -o /tmp/lab1-nginx-8080.html
+head -n 5 /tmp/lab1-nginx-8080.html
 
 docker run -d --name nginx2 -p 8081:80 nginx:latest
 sleep 2
 echo "--- curl http://localhost:8081 ---"
-curl -fsS http://localhost:8081 | head -n 5
+curl -fsS --retry 20 --retry-delay 1 --retry-connrefused http://localhost:8081 -o /tmp/lab1-nginx-8081.html
+head -n 5 /tmp/lab1-nginx-8081.html
 echo "--- docker port my-nginx ---"
 docker port my-nginx
 

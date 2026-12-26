@@ -1,0 +1,115 @@
+name: Docker labs 1-2
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docker-labs/**'
+      - '.github/workflows/docker-labs.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-labs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docker-labs:
+    name: Docker Engine on Ubuntu
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Docker info
+        run: |
+          set -euo pipefail
+          docker --version
+          docker compose version
+          docker info --format 'Server: {{.ServerVersion}} | OS: {{.OperatingSystem}} | Driver: {{.Driver}}'
+          uname -srm
+
+      - name: Lab 1 - base Docker commands
+        run: bash docker-labs/lab1/run-lab1.sh
+
+      - name: Lab 2.1-2.2 - Flask v1
+        working-directory: docker-labs/lab2
+        run: |
+          set -euo pipefail
+          docker build -t myflask:v1 .
+          docker run -d --name flask-v1 -p 5000:5000 myflask:v1
+          curl -fsS --retry 30 --retry-delay 1 --retry-connrefused http://localhost:5000/ > /tmp/flask-root.json
+          curl -fsS --retry 10 --retry-delay 1 http://localhost:5000/health > /tmp/flask-health.json
+          echo '--- GET / ---'
+          cat /tmp/flask-root.json
+          echo
+          echo '--- GET /health ---'
+          cat /tmp/flask-health.json
+          echo
+          docker logs flask-v1
+          docker stop flask-v1
+          docker rm flask-v1
+
+      - name: Lab 2.3-2.4 - Flask optimized
+        working-directory: docker-labs/lab2
+        run: |
+          set -euo pipefail
+          docker build -f Dockerfile.optimized -t myflask:optimized .
+          docker run -d --name flask-optimized -p 5001:5000 myflask:optimized
+          curl -fsS --retry 30 --retry-delay 1 --retry-connrefused http://localhost:5001/ > /tmp/flask-opt-root.json
+          curl -fsS --retry 10 --retry-delay 1 http://localhost:5001/health > /tmp/flask-opt-health.json
+          cat /tmp/flask-opt-root.json
+          echo
+          cat /tmp/flask-opt-health.json
+          echo
+          docker logs flask-optimized
+          echo '--- user inside container ---'
+          docker exec flask-optimized id
+          docker stop flask-optimized
+          docker rm flask-optimized
+
+      - name: Lab 2.5 - Go multi-stage
+        working-directory: docker-labs/lab2/go-app
+        run: |
+          set -euo pipefail
+          docker build -t mygo:multistage .
+          docker run -d --name go-app -p 8080:8080 mygo:multistage
+          curl -fsS --retry 30 --retry-delay 1 --retry-connrefused http://localhost:8080/health > /tmp/go-health.json
+          curl -fsS --retry 10 --retry-delay 1 http://localhost:8080/ > /tmp/go-root.json
+          cat /tmp/go-health.json
+          echo
+          cat /tmp/go-root.json
+          echo
+          docker logs go-app
+          echo '--- user and binary inside final image ---'
+          docker exec go-app id
+          docker exec go-app ls -lh /app/server
+          docker stop go-app
+          docker rm go-app
+
+      - name: Image sizes and summary
+        run: |
+          set -euo pipefail
+          echo '=== Built images ==='
+          docker images --format 'table {{.Repository}}\t{{.Tag}}\t{{.Size}}' | grep -E 'REPOSITORY|myflask|mygo' || true
+          echo '=== Sizes in bytes ==='
+          for image in myflask:v1 myflask:optimized mygo:multistage; do
+            printf '%s ' "$image"
+            docker image inspect --format '{{.Size}}' "$image"
+          done
+          {
+            echo '## Docker labs: результаты'
+            echo
+            echo '- Docker Engine: `'"$(docker --version)"'`'
+            echo '- Flask v1 `/`: `'"$(tr -d '\n' < /tmp/flask-root.json)"'`'
+            echo '- Flask v1 `/health`: `'"$(tr -d '\n' < /tmp/flask-health.json)"'`'
+            echo '- Flask optimized `/health`: `'"$(tr -d '\n' < /tmp/flask-opt-health.json)"'`'
+            echo '- Go `/health`: `'"$(tr -d '\n' < /tmp/go-health.json)"'`'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Cleanup containers
+        if: always()
+        run: docker rm -f my-nginx nginx2 flask-v1 flask-optimized go-app 2>/dev/null || true
