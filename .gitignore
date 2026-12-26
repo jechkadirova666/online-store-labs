@@ -1,0 +1,33 @@
+node_modules/
+dist/
+coverage/
+
+# Environment and local data
+.env
+.env.*
+!.env.example
+data/
+*.sqlite
+*.sqlite3
+*.db
+logs/
+*.log
+
+# Uploaded files (default images are tracked explicitly)
+uploads/*
+!uploads/.gitkeep
+!uploads/default-avatar.png
+!uploads/default-product.png
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Python (Docker laboratory)
+__pycache__/
+*.pyc
+venv/
+.venv/
+
