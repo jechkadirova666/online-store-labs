@@ -6,6 +6,9 @@
 
 [![Docker labs 1-2](https://github.com/jechkadirova666/online-store-labs/actions/workflows/docker-labs.yml/badge.svg)](https://github.com/jechkadirova666/online-store-labs/actions/workflows/docker-labs.yml)
 
+**Отчёт:** [PDF](docs/report/Отчет_Online_Store.pdf) · [DOCX](docs/report/Отчет_Online_Store.docx) —
+16 страниц, включая приложение с реальными Docker-логами.
+
 > **Вариант.** В исходных документах варианты заданий не указаны (проверены текст и вложенные
 > изображения docx). Поэтому выполнены общие задания; если требуется обозначить вариант — это вариант 7.
 
@@ -278,11 +281,19 @@ workflow запускает безопасный скрипт lab1, собира
 `mygo:multistage`, поднимает каждый контейнер, проверяет `/` и `/health`, печатает размеры
 образов и удаляет контейнеры.
 
+Последний успешный прогон: [run #52023011872](https://github.com/jechkadirova666/online-store-labs/actions/runs/52023011872)
+(27.12.2026, 1 мин 35 с, Docker Engine 29.4.2, Ubuntu 26.04.1 LTS).
+
+| Образ | Размер (`docker images`) | Проверка |
+|---|---|---|
+| `myflask:v1` | 1.63 GB | `/` и `/health` → 200 |
+| `myflask:optimized` | 211 MB | `/` и `/health` → 200, `uid=1000(appuser)` |
+| `mygo:multistage` | 35.2 MB | `/health` → 200, `/` → JSON, `uid=1000(appuser)` |
+
 ## Примечания
 
 - Для локального запуска Docker на Windows включите WSL2 (или Hyper-V) и установите Docker Desktop —
   после чего доступны и ручные команды из README, и тот же workflow локально (`act`).
 - Если `npm install` падает на сборке `sqlite3` из-за слишком новой версии Node, используйте LTS
   Node 20/22 (рекомендуется) или установите build tools.
-- Подробный отчёт о выполнении подготовлен отдельно в DOCX/PDF; в репозитории — исходный код,
-  README, тесты и CI.
+- Отчёт о выполнении лежит в [`docs/report`](docs/report) в форматах PDF и DOCX.
