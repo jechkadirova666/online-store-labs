@@ -7,10 +7,14 @@ const {
   requireId
 } = require('../utils/validation');
 
-const includeOrderItem = [
-  { model: Order, as: 'order' },
-  { model: Product, as: 'product' }
-];
+function includeOrderItem(isAdmin, userId) {
+  return [
+    isAdmin
+      ? { model: Order, as: 'order' }
+      : { model: Order, as: 'order', where: { userId }, required: true },
+    { model: Product, as: 'product' }
+  ];
+}
 
 async function ensureOrderItemRefs(orderId, productId) {
   const [order, product] = await Promise.all([Order.findByPk(orderId), Product.findByPk(productId)]);
@@ -23,13 +27,10 @@ async function ensureOrderItemRefs(orderId, productId) {
   return { order, product };
 }
 
-async function findOrderItem(id) {
-  return OrderItem.findByPk(id, { include: includeOrderItem });
-}
-
 class OrderItemController {
   async getAll(req, res, next) {
     try {
+      const isAdmin = req.user.role === 'ADMIN';
       const where = {};
       if (req.query.orderId !== undefined) {
         where.orderId = requireId(req.query.orderId, 'orderId');
@@ -38,7 +39,11 @@ class OrderItemController {
         where.productId = requireId(req.query.productId, 'productId');
       }
 
-      const items = await OrderItem.findAll({ where, include: includeOrderItem, order: [['id', 'ASC']] });
+      const items = await OrderItem.findAll({
+        where,
+        include: includeOrderItem(isAdmin, req.user.id),
+        order: [['id', 'ASC']]
+      });
       return res.json(items);
     } catch (error) {
       return next(error);
@@ -48,7 +53,9 @@ class OrderItemController {
   async getById(req, res, next) {
     try {
       const id = parseId(req.params.id);
-      const item = id === null ? null : await findOrderItem(id);
+      const isAdmin = req.user.role === 'ADMIN';
+      const item =
+        id === null ? null : await OrderItem.findByPk(id, { include: includeOrderItem(isAdmin, req.user.id) });
       if (!item) {
         throw new HttpError(404, 'Позиция заказа не найдена');
       }
@@ -74,7 +81,9 @@ class OrderItemController {
             : parseNumber(body.priceAtATime, 'priceAtATime', { min: 0 }),
         quantity: body.quantity === undefined ? 1 : parseInteger(body.quantity, 'quantity', { min: 1 })
       });
-      return res.status(201).json(await findOrderItem(item.id));
+      return res.status(201).json(
+        await OrderItem.findByPk(item.id, { include: includeOrderItem(true) })
+      );
     } catch (error) {
       return next(error);
     }
@@ -103,7 +112,7 @@ class OrderItemController {
 
       await ensureOrderItemRefs(updates.orderId ?? item.orderId, updates.productId ?? item.productId);
       await item.update(updates);
-      return res.json(await findOrderItem(item.id));
+      return res.json(await OrderItem.findByPk(item.id, { include: includeOrderItem(true) }));
     } catch (error) {
       return next(error);
     }

@@ -8,6 +8,7 @@ const {
   parseId,
   requireId
 } = require('../utils/validation');
+const fileService = require('../services/fileService');
 
 const includeCategory = [{ model: Category, as: 'category' }];
 
@@ -62,6 +63,7 @@ class ProductController {
   }
 
   async create(req, res, next) {
+    let pendingImage = null;
     try {
       const body = req.body || {};
       const categoryId =
@@ -70,25 +72,37 @@ class ProductController {
           : requireId(body.categoryId, 'categoryId');
       await ensureCategoryExists(categoryId);
 
+      const imageFile = req.files && req.files.image;
+      if (imageFile) {
+        pendingImage = await fileService.saveImage(imageFile, 'product');
+      }
+
       const product = await Product.create({
         name: requireString(body.name, 'name'),
         description: requireString(body.description, 'description'),
         price: parseNumber(body.price, 'price', { min: 0 }),
-        image: body.image === undefined ? undefined : requireString(body.image, 'image'),
+        image:
+          pendingImage ||
+          (body.image === undefined ? undefined : requireString(body.image, 'image')),
         categoryId,
         stockQuantity:
           body.stockQuantity === undefined
             ? 0
             : parseInteger(body.stockQuantity, 'stockQuantity', { min: 0 })
       });
+      pendingImage = null;
 
       return res.status(201).json(await findProduct(product.id));
     } catch (error) {
+      if (pendingImage) {
+        fileService.removeFile(pendingImage);
+      }
       return next(error);
     }
   }
 
   async update(req, res, next) {
+    let pendingImage = null;
     try {
       const id = parseId(req.params.id);
       const product = id === null ? null : await Product.findByPk(id);
@@ -101,7 +115,6 @@ class ProductController {
 
       if (body.name !== undefined) updates.name = requireString(body.name, 'name');
       if (body.description !== undefined) updates.description = requireString(body.description, 'description');
-      if (body.image !== undefined) updates.image = requireString(body.image, 'image');
       if (body.price !== undefined) updates.price = parseNumber(body.price, 'price', { min: 0 });
       if (body.stockQuantity !== undefined) {
         updates.stockQuantity = parseInteger(body.stockQuantity, 'stockQuantity', { min: 0 });
@@ -111,13 +124,31 @@ class ProductController {
         await ensureCategoryExists(updates.categoryId);
       }
 
+      const imageFile = req.files && req.files.image;
+      if (imageFile) {
+        pendingImage = await fileService.saveImage(imageFile, 'product');
+        updates.image = pendingImage;
+      } else if (body.image !== undefined) {
+        updates.image = requireString(body.image, 'image');
+      }
+
       if (Object.keys(updates).length === 0) {
         throw new HttpError(400, 'Нет полей для обновления');
       }
 
+      const oldImage = product.image;
       await product.update(updates);
+      pendingImage = null;
+
+      if (updates.image !== undefined && updates.image !== oldImage) {
+        fileService.removeFile(oldImage);
+      }
+
       return res.json(await findProduct(product.id));
     } catch (error) {
+      if (pendingImage) {
+        fileService.removeFile(pendingImage);
+      }
       return next(error);
     }
   }
@@ -129,7 +160,10 @@ class ProductController {
       if (!product) {
         throw new HttpError(404, 'Товар не найден');
       }
+
+      const image = product.image;
       await product.destroy();
+      fileService.removeFile(image);
       return res.status(204).end();
     } catch (error) {
       return next(error);

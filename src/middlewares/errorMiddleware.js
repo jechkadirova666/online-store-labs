@@ -8,6 +8,14 @@ function errorHandler(err, req, res, next) {
     return res.status(400).json({ message: 'Некорректный JSON в теле запроса' });
   }
 
+  if (
+    err.status === 413 ||
+    err.code === 'LIMIT_FILE_SIZE' ||
+    /file size limit|too large/i.test(String(err.message || ''))
+  ) {
+    return res.status(413).json({ message: 'Файл слишком большой' });
+  }
+
   if (err.name === 'SequelizeValidationError') {
     return res.status(400).json({
       message: 'Ошибка валидации',

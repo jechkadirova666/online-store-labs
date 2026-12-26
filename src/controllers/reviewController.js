@@ -22,6 +22,10 @@ async function findReview(id) {
   return Review.findByPk(id, { include: includeReview });
 }
 
+function canModifyReview(review, user) {
+  return user.role === 'ADMIN' || review.userId === user.id;
+}
+
 class ReviewController {
   async getAll(req, res, next) {
     try {
@@ -53,11 +57,12 @@ class ReviewController {
     }
   }
 
+  /** The review author is always taken from the JWT (req.user), never from the request body. */
   async create(req, res, next) {
     try {
       const body = req.body || {};
       const productId = requireId(body.productId, 'productId');
-      const userId = requireId(body.userId, 'userId');
+      const userId = req.user.id;
       await ensureReviewRefs(productId, userId);
 
       const review = await Review.create({
@@ -78,18 +83,25 @@ class ReviewController {
       if (!review) {
         throw new HttpError(404, 'Отзыв не найден');
       }
+      if (!canModifyReview(review, req.user)) {
+        throw new HttpError(403, 'Вы можете редактировать только свои отзывы');
+      }
 
       const body = req.body || {};
       const updates = {};
-      if (body.productId !== undefined) updates.productId = requireId(body.productId, 'productId');
-      if (body.userId !== undefined) updates.userId = requireId(body.userId, 'userId');
+      if (body.productId !== undefined) {
+        updates.productId = requireId(body.productId, 'productId');
+        const product = await Product.findByPk(updates.productId);
+        if (!product) {
+          throw new HttpError(400, 'Товар не найден');
+        }
+      }
       if (body.text !== undefined) updates.text = requireString(body.text, 'text');
 
       if (Object.keys(updates).length === 0) {
         throw new HttpError(400, 'Нет полей для обновления');
       }
 
-      await ensureReviewRefs(updates.productId ?? review.productId, updates.userId ?? review.userId);
       await review.update(updates);
       return res.json(await findReview(review.id));
     } catch (error) {
@@ -104,6 +116,10 @@ class ReviewController {
       if (!review) {
         throw new HttpError(404, 'Отзыв не найден');
       }
+      if (!canModifyReview(review, req.user)) {
+        throw new HttpError(403, 'Вы можете удалять только свои отзывы');
+      }
+
       await review.destroy();
       return res.status(204).end();
     } catch (error) {
@@ -113,4 +129,3 @@ class ReviewController {
 }
 
 module.exports = new ReviewController();
-
